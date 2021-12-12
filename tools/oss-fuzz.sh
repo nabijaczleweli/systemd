@@ -1,12 +1,10 @@
-#!/usr/bin/env bash
+#!/bin/sh -ex
 # SPDX-License-Identifier: LGPL-2.1-or-later
-
-set -ex
 
 export LC_CTYPE=C.UTF-8
 
-export CC=${CC:-clang}
-export CXX=${CXX:-clang++}
+export CC="${CC:-clang}"
+export CXX="${CXX:-clang++}"
 clang_version="$($CC --version | sed -nr 's/.*version ([^ ]+?) .*/\1/p' | sed -r 's/-$//')"
 
 SANITIZER=${SANITIZER:-address -fsanitize-address-use-after-scope}
@@ -15,12 +13,12 @@ flags="-O1 -fno-omit-frame-pointer -gline-tables-only -DFUZZING_BUILD_MODE_UNSAF
 clang_lib="/usr/lib64/clang/${clang_version}/lib/linux"
 [ -d "$clang_lib" ] || clang_lib="/usr/lib/clang/${clang_version}/lib/linux"
 
-export CFLAGS=${CFLAGS:-$flags}
-export CXXFLAGS=${CXXFLAGS:-$flags}
-export LDFLAGS=${LDFLAGS:--L${clang_lib}}
+export CFLAGS="${CFLAGS:-$flags}"
+export CXXFLAGS="${CXXFLAGS:-$flags}"
+export LDFLAGS="${LDFLAGS:--L${clang_lib}}"
 
-export WORK=${WORK:-$(pwd)}
-export OUT=${OUT:-$(pwd)/out}
+export WORK="${WORK:-$(pwd)}"
+export OUT="${OUT:-$(pwd)/out}"
 mkdir -p "$OUT"
 
 build="$WORK/build"
@@ -42,7 +40,7 @@ else
     ORIG_PYTHONPATH=$(python3 -c 'import sys;print(":".join(sys.path[1:]))')
     export PYTHONPATH="$ORIG_PYTHONPATH:/usr/lib/python3/dist-packages/"
 
-    if [[ "$SANITIZER" == undefined ]]; then
+    if [ "$SANITIZER" = undefined ]; then
         UBSAN_FLAGS="-fsanitize=pointer-overflow -fno-sanitize-recover=pointer-overflow"
         CFLAGS="$CFLAGS $UBSAN_FLAGS"
         CXXFLAGS="$CXXFLAGS $UBSAN_FLAGS"

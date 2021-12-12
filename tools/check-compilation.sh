@@ -1,5 +1,4 @@
-#!/bin/sh
+#!/bin/sh -eu
 # SPDX-License-Identifier: LGPL-2.1-or-later
-set -eu
 
-"$@" '-' -o/dev/null </dev/null
+exec "$@" '-' -o/dev/null </dev/null

@@ -1,8 +1,5 @@
-#!/usr/bin/env bash
+#!/bin/sh -eux
 # SPDX-License-Identifier: LGPL-2.1-or-later
-
-set -eux
-set -o pipefail
 
 # default to Debian testing
 DISTRO="${DISTRO:-debian}"
@@ -14,15 +11,14 @@ CACHE_DIR="${SEMAPHORE_CACHE_DIR:-/tmp}"
 AUTOPKGTEST_DIR="${CACHE_DIR}/autopkgtest"
 # semaphore cannot expose these, but useful for interactive/local runs
 ARTIFACTS_DIR=/tmp/artifacts
-# shellcheck disable=SC2206
-PHASES=(${@:-SETUP RUN})
+[ $# -eq 0 ] && set -- SETUP_RUN
 UBUNTU_RELEASE="$(lsb_release -cs)"
 
 create_container() {
     # Create autopkgtest LXC image; this sometimes fails with "Unable to fetch
     # GPG key from keyserver", so retry a few times with different keyservers.
     for keyserver in "" "keys.gnupg.net" "keys.openpgp.org" "keyserver.ubuntu.com"; do
-        for retry in {1..5}; do
+        for retry in 1 2 3 4 5; do
             sudo lxc-create -n "$CONTAINER" -t download -- -d "$DISTRO" -r "$RELEASE" -a "$ARCH" ${keyserver:+--keyserver "$keyserver"} && break 2
             sleep $((retry*retry))
         done
@@ -50,7 +46,7 @@ EOF
     sudo lxc-stop -n "$CONTAINER"
 }
 
-for phase in "${PHASES[@]}"; do
+for phase; do
     case "$phase" in
         SETUP)
             # remove semaphore repos, some of them don't work and cause error messages

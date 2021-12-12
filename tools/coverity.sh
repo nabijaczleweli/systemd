@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 # The official unmodified version of the script can be found at
@@ -16,7 +16,7 @@ TOOL_BASE=${TOOL_BASE:="/tmp/coverity-scan-analysis"}
 UPLOAD_URL=${UPLOAD_URL:="https://scan.coverity.com/builds"}
 
 # These must be set by environment
-echo -e "\033[33;1mNote: COVERITY_SCAN_PROJECT_NAME and COVERITY_SCAN_TOKEN are available on Project Settings page on scan.coverity.com\033[0m"
+printf "\033[33;1mNote: COVERITY_SCAN_PROJECT_NAME and COVERITY_SCAN_TOKEN are available on Project Settings page on scan.coverity.com\033[0m\n"
 [ -z "$COVERITY_SCAN_PROJECT_NAME" ] && echo "ERROR: COVERITY_SCAN_PROJECT_NAME must be set" && exit 1
 [ -z "$COVERITY_SCAN_NOTIFICATION_EMAIL" ] && echo "ERROR: COVERITY_SCAN_NOTIFICATION_EMAIL must be set" && exit 1
 [ -z "$COVERITY_SCAN_BRANCH_PATTERN" ] && echo "ERROR: COVERITY_SCAN_BRANCH_PATTERN must be set" && exit 1
@@ -24,30 +24,30 @@ echo -e "\033[33;1mNote: COVERITY_SCAN_PROJECT_NAME and COVERITY_SCAN_TOKEN are 
 [ -z "$COVERITY_SCAN_TOKEN" ] && echo "ERROR: COVERITY_SCAN_TOKEN must be set" && exit 1
 
 # Verify this branch should run
-if [[ "${CURRENT_REF^^}" =~ "${COVERITY_SCAN_BRANCH_PATTERN^^}" ]]; then
-    echo -e "\033[33;1mCoverity Scan configured to run on branch ${CURRENT_REF}\033[0m"
+if [ "${CURRENT_REF^^}" = "${COVERITY_SCAN_BRANCH_PATTERN^^}" ]; then
+    printf "\033[33;1mCoverity Scan configured to run on branch %s\033[0m\n" "${CURRENT_REF}"
 else
-    echo -e "\033[33;1mCoverity Scan NOT configured to run on branch ${CURRENT_REF}\033[0m"
+    printf "\033[33;1mCoverity Scan NOT configured to run on branch %s\033[0m\n" "${CURRENT_REF}"
     exit 1
 fi
 
 # Verify upload is permitted
-AUTH_RES=`curl -s --form project="$COVERITY_SCAN_PROJECT_NAME" --form token="$COVERITY_SCAN_TOKEN" $SCAN_URL/api/upload_permitted`
+AUTH_RES="$(curl -s --form project="$COVERITY_SCAN_PROJECT_NAME" --form token="$COVERITY_SCAN_TOKEN" $SCAN_URL/api/upload_permitted)"
 if [ "$AUTH_RES" = "Access denied" ]; then
-    echo -e "\033[33;1mCoverity Scan API access denied. Check COVERITY_SCAN_PROJECT_NAME and COVERITY_SCAN_TOKEN.\033[0m"
+    printf "\033[33;1mCoverity Scan API access denied. Check COVERITY_SCAN_PROJECT_NAME and COVERITY_SCAN_TOKEN.\033[0m\n"
     exit 1
 else
-    AUTH=`echo $AUTH_RES | jq .upload_permitted`
+	AUTH="$(echo "$AUTH_RES" | jq .upload_permitted)"
     if [ "$AUTH" = "true" ]; then
-        echo -e "\033[33;1mCoverity Scan analysis authorized per quota.\033[0m"
+        printf "\033[33;1mCoverity Scan analysis authorized per quota.\033[0m\n"
     else
-        WHEN=`echo $AUTH_RES | jq .next_upload_permitted_at`
-        echo -e "\033[33;1mCoverity Scan analysis NOT authorized until $WHEN.\033[0m"
+		WHEN="$(echo "$AUTH_RES" | jq .next_upload_permitted_at)"
+        printf "\033[33;1mCoverity Scan analysis NOT authorized until %s.\033[0m\n" "$WHEN"
         exit 1
     fi
 fi
 
-TOOL_DIR=`find $TOOL_BASE -type d -name 'cov-analysis*'`
+TOOL_DIR="$(find "$TOOL_BASE" -type d -name 'cov-analysis*')"
 export PATH="$TOOL_DIR/bin:$PATH"
 
 # Disable CCACHE for cov-build to compilation units correctly
@@ -89,9 +89,9 @@ _pack()
 {
     RESULTS_ARCHIVE=${RESULTS_ARCHIVE:-'analysis-results.tgz'}
 
-    echo -e "\033[33;1mTarring Coverity Scan Analysis results...\033[0m"
-    tar czf $RESULTS_ARCHIVE $RESULTS_DIR
-    SHA=`git rev-parse --short HEAD`
+    printf "\033[33;1mTarring Coverity Scan Analysis results...\033[0m\n"
+    tar czf "$RESULTS_ARCHIVE" "$RESULTS_DIR"
+	SHA="$(git rev-parse --short HEAD)"
 
     PACKED=true
 }
@@ -99,19 +99,18 @@ _pack()
 
 _build()
 {
-    echo -e "\033[33;1mRunning Coverity Scan Analysis Tool...\033[0m"
-    local _cov_build_options=""
-    #local _cov_build_options="--return-emit-failures 8 --parse-error-threshold 85"
+    printf "\033[33;1mRunning Coverity Scan Analysis Tool...\033[0m\n"
+    _cov_build_options=""
+    #_cov_build_options="--return-emit-failures 8 --parse-error-threshold 85"
     eval "${COVERITY_SCAN_BUILD_COMMAND_PREPEND}"
-    COVERITY_UNSUPPORTED=1 cov-build --dir $RESULTS_DIR $_cov_build_options sh -c "$COVERITY_SCAN_BUILD_COMMAND"
-    cov-import-scm --dir $RESULTS_DIR --scm git --log $RESULTS_DIR/scm_log.txt
-
-    if [ $? != 0 ]; then
-	echo -e "\033[33;1mCoverity Scan Build failed: $TEXT.\033[0m"
+	# shellcheck disable=SC2086
+    COVERITY_UNSUPPORTED=1 cov-build --dir "$RESULTS_DIR" $_cov_build_options sh -c "$COVERITY_SCAN_BUILD_COMMAND"
+    cov-import-scm --dir "$RESULTS_DIR" --scm git --log "$RESULTS_DIR/scm_log.txt" || {
+	printf "\033[33;1mCoverity Scan Build failed: %s.\033[0m\n" "$TEXT"
 	return 1
-    fi
+    }
 
-    [ -z $TAR ] || [ $TAR = false ] && return 0
+    [ -z "$TAR" ] || [ "$TAR" = false ] && return 0
 
     if [ "$TAR" = true ]; then
 	_pack
@@ -125,28 +124,28 @@ _upload()
     [ -z $PACKED ] || [ $PACKED = false ] && _pack
 
     # Upload results
-    echo -e "\033[33;1mUploading Coverity Scan Analysis results...\033[0m"
+    printf "\033[33;1mUploading Coverity Scan Analysis results...\033[0m\n"
     response=$(curl \
 	           --silent --write-out "\n%{http_code}\n" \
-	           --form project=$COVERITY_SCAN_PROJECT_NAME \
-	           --form token=$COVERITY_SCAN_TOKEN \
-	           --form email=$COVERITY_SCAN_NOTIFICATION_EMAIL \
-	           --form file=@$RESULTS_ARCHIVE \
-	           --form version=$SHA \
+	           --form project="$COVERITY_SCAN_PROJECT_NAME" \
+	           --form token="$COVERITY_SCAN_TOKEN" \
+	           --form email="$COVERITY_SCAN_NOTIFICATION_EMAIL" \
+	           --form file="@$RESULTS_ARCHIVE" \
+	           --form version="$SHA" \
 	           --form description="Travis CI build" \
-	           $UPLOAD_URL)
+	           "$UPLOAD_URL")
     printf "\033[33;1mThe response is\033[0m\n%s\n" "$response"
     status_code=$(echo "$response" | sed -n '$p')
     # Coverity Scan used to respond with 201 on successfully receiving analysis results.
     # Now for some reason it sends 200 and may change back in the foreseeable future.
     # See https://github.com/pmem/pmdk/commit/7b103fd2dd54b2e5974f71fb65c81ab3713c12c5
     if [ "$status_code" != "200" ]; then
-	TEXT=$(echo "$response" | sed '$d')
-	echo -e "\033[33;1mCoverity Scan upload failed: $TEXT.\033[0m"
+	TEXT="$(echo "$response" | sed '$d')"
+	printf "\033[33;1mCoverity Scan upload failed: %s.\033[0m\n" "$TEXT"
 	exit 1
     fi
 
-    echo -e "\n\033[33;1mCoverity Scan Analysis completed successfully.\033[0m"
+    printf "\n\033[33;1mCoverity Scan Analysis completed successfully.\033[0m\n"
     exit 0
 }
 
@@ -160,16 +159,16 @@ case $1 in
 	;;
     build)
 	CMD='build'
-	TEMP=`getopt -o ho:t --long help,out-dir:,tar -n '$0' -- "$@"`
+	TEMP="$(getopt -o ho:t --long help,out-dir:,tar -n "$0" -- "$@")"
 	_ec=$?
-	[[ $_ec -gt 0 ]] && _help && exit $_ec
+	[ $_ec -ne 0 ] && _help && exit $_ec
 	shift
 	;;
     upload)
 	CMD='upload'
-	TEMP=`getopt -o hd:t: --long help,result-dir:tar: -n '$0' -- "$@"`
+	TEMP="$(getopt -o hd:t: --long help,result-dir:tar: -n "$0" -- "$@")"
 	_ec=$?
-	[[ $_ec -gt 0 ]] && _help && exit $_ec
+	[ $_ec -ne 0 ] && _help && exit $_ec
 	shift
 	;;
     *)
@@ -178,11 +177,10 @@ esac
 
 RESULTS_DIR='cov-int'
 
-eval set -- "$TEMP"
-if [ $? != 0 ] ; then exit 1 ; fi
+eval set -- "$TEMP" || exit 1
 
 # extract options and their arguments into variables.
-if [[ $CMD == 'build' ]]; then
+if [ "$CMD" = 'build' ]; then
     TAR=false
     while true ; do
 	case $1 in
@@ -203,7 +201,7 @@ if [[ $CMD == 'build' ]]; then
 	esac
     done
 
-elif [[ $CMD == 'upload' ]]; then
+elif [ "$CMD" = 'upload' ]; then
     while true ; do
 	case $1 in
 	    -h|--help)
