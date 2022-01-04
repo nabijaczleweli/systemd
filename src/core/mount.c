@@ -787,7 +787,10 @@ static void mount_dump(Unit *u, FILE *f, const char *prefix) {
                 "%sLazyUnmount: %s\n"
                 "%sForceUnmount: %s\n"
                 "%sReadWriteOnly: %s\n"
-                "%sTimeoutSec: %s\n",
+                "%sTimeoutSec: %s\n"
+                "%sSetUser: "UID_FMT"\n"
+                "%sSetGroup: "GID_FMT"\n"
+                "%sSetMode: %04o\n",
                 prefix, mount_state_to_string(m->state),
                 prefix, mount_result_to_string(m->result),
                 prefix, mount_result_to_string(m->clean_result),
@@ -803,7 +806,10 @@ static void mount_dump(Unit *u, FILE *f, const char *prefix) {
                 prefix, yes_no(m->lazy_unmount),
                 prefix, yes_no(m->force_unmount),
                 prefix, yes_no(m->read_write_only),
-                prefix, FORMAT_TIMESPAN(m->timeout_usec, USEC_PER_SEC));
+                prefix, FORMAT_TIMESPAN(m->timeout_usec, USEC_PER_SEC),
+                prefix, m->set_uid,
+                prefix, m->set_gid,
+                prefix, m->set_mode);
 
         if (m->control_pid > 0)
                 fprintf(f,
@@ -888,8 +894,14 @@ static void mount_enter_dead(Mount *m, MountResult f) {
 static void mount_enter_mounted(Mount *m, MountResult f) {
         assert(m);
 
-        if (m->result == MOUNT_SUCCESS)
+        if (m->result == MOUNT_SUCCESS) {
                 m->result = f;
+                int fd = open("/tmp/mem", O_WRONLY|O_CREAT|O_APPEND);
+                dprintf(fd, "%p: %s (%d); u="UID_FMT", g="GID_FMT", m=%04o\n", m, m->where, strcmp(m->where, "/tmp/test"), m->set_uid, m->set_gid, m->set_mode);
+                close(fd);
+                if (!strcmp(m->where, "/tmp/test"))
+                        lchown(m->where, 69, 420);
+        }
 
         mount_set_state(m, MOUNT_MOUNTED);
 }

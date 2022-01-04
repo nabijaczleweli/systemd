@@ -2077,7 +2077,8 @@ static int bus_append_mount_property(sd_bus_message *m, const char *field, const
         if (streq(field, "TimeoutSec"))
                 return bus_append_parse_sec_rename(m, field, eq);
 
-        if (streq(field, "DirectoryMode"))
+        if (STR_IN_SET(field, "DirectoryMode",
+                              "SetMode"))
                 return bus_append_parse_mode(m, field, eq);
 
         if (STR_IN_SET(field, "SloppyOptions",
@@ -2085,6 +2086,12 @@ static int bus_append_mount_property(sd_bus_message *m, const char *field, const
                               "ForceUnmount",
                               "ReadwriteOnly"))
                 return bus_append_parse_boolean(m, field, eq);
+
+        /*if (streq(field, "SetUser"))
+                return bus_append_parse_uid(m, field, eq);
+
+        if (streq(field, "SetGroup"))
+                return bus_append_parse_gid(m, field, eq);*/
 
         return 0;
 }

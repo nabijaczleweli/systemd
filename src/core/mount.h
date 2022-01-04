@@ -87,6 +87,10 @@ struct Mount {
         sd_event_source *timer_event_source;
 
         unsigned n_retry_umount;
+
+        uid_t set_uid;
+        gid_t set_gid;
+        mode_t set_mode;
 };
 
 extern const UnitVTable mount_vtable;
